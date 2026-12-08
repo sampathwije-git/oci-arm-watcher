@@ -2,7 +2,7 @@ name: OCI 4C/24GB Watcher
 
 on:
   schedule:
-    - cron: '*/6 * * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 concurrency:
