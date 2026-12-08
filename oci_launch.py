@@ -113,8 +113,14 @@ def main() -> int:
             notify_iphone("OCI Watcher Stopped", f"Stopped due to {err.code}: {err.message}", priority="high")
             disable_workflow()
             return 1
-        # Out of host capacity (500) or 429 -> exit 0 so GitHub doesn't email failure alerts every 6 mins
+        if err.status == 429 or err.code == "TooManyRequests":
+            notify_iphone("OCI Rate Limited (429)", "Hit 429 TooManyRequests. Will retry next schedule.", priority="default")
+        # Out of host capacity (500) or 429 -> exit 0 so GitHub doesn't fail-spam
         return 0
+    except Exception as exc:
+        print(f"Network/Timeout Error: {exc}")
+        notify_iphone("OCI Watcher Timeout/Error", f"Error: {exc}", priority="high")
+        return 1
 
 
 if __name__ == "__main__":
