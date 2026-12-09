@@ -1,4 +1,4 @@
-name: OCI 4C/24GB Watcher
+name: OCI E2.1.Micro Watcher
 
 on:
   schedule:
@@ -24,7 +24,7 @@ jobs:
       - name: Install oci SDK
         run: pip install --quiet -r requirements.txt
 
-      - name: Try launching ARM-VPS-4C-24GB
+      - name: Try launching E2-Micro-VPS-2
         env:
           OCI_USER: ${{ secrets.OCI_USER }}
           OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
@@ -44,6 +44,4 @@ jobs:
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
         run: |
-          curl -fsS -H "Title: OCI Watcher Job Error/Timeout" -H "Priority: high" -H "Tags: warning" \
-            -d "GitHub Actions run failed or timed out. Check watcher dashboard." \
-            "https://ntfy.sh/${NTFY_TOPIC}" || true
+          curl -fsS -H "Title: OCI Watcher Job Error/Timeout" -H "Priority: high" -H "Tags: warning"             -d "GitHub Actions run failed or timed out. Check watcher dashboard."             "https://ntfy.sh/${NTFY_TOPIC}" || true
