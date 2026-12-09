@@ -1,5 +1,6 @@
 import os
 import sys
+import time
 import urllib.request
 import oci
 
@@ -50,6 +51,21 @@ def disable_workflow() -> None:
         print(f"Failed to disable workflow: {exc}")
 
 
+def get_instance_ips(compute, vnet, tenancy: str, inst_id: str) -> tuple[str, str]:
+    for _ in range(6):
+        try:
+            vas = compute.list_vnic_attachments(compartment_id=tenancy, instance_id=inst_id).data
+            for va in vas:
+                if va.vnic_id:
+                    vnic = vnet.get_vnic(va.vnic_id).data
+                    if vnic.public_ip:
+                        return vnic.public_ip, (vnic.private_ip or "N/A")
+        except Exception:
+            pass
+        time.sleep(5)
+    return "Pending (check OCI Console)", "Pending"
+
+
 def main() -> int:
     config = {
         "user": os.environ["OCI_USER"],
@@ -60,6 +76,10 @@ def main() -> int:
     }
     oci.config.validate_config(config)
     compute = oci.core.ComputeClient(
+        config,
+        retry_strategy=oci.retry.NoneRetryStrategy(),
+    )
+    vnet = oci.core.VirtualNetworkClient(
         config,
         retry_strategy=oci.retry.NoneRetryStrategy(),
     )
@@ -96,11 +116,19 @@ def main() -> int:
     try:
         resp = compute.launch_instance(details)
         inst_id = resp.data.id
-        print(f"SUCCESS! Created {DISPLAY_NAME}: {inst_id}")
-        notify_iphone(
-            "New Free E2.1.Micro VPS Created!",
-            f"{DISPLAY_NAME} (Always Free, $0) created via GitHub Actions! Workflow auto-disabled.",
+        pub_ip, priv_ip = get_instance_ips(compute, vnet, tenancy, inst_id)
+        msg = (
+            f"Name: {DISPLAY_NAME}\n"
+            f"Shape: {MICRO_SHAPE} (1C / 1GB, Always Free $0)\n"
+            f"Public IP: {pub_ip}\n"
+            f"Private IP: {priv_ip}\n"
+            f"SSH: ssh -i ~/.ssh/oci_arm_key ubuntu@{pub_ip}\n"
+            f"Region: {os.environ['OCI_REGION']}\n"
+            f"OCID: {inst_id}\n"
+            f"Workflow auto-disabled."
         )
+        print(f"SUCCESS! Created {DISPLAY_NAME}: {inst_id} | Public IP: {pub_ip}")
+        notify_iphone("New Free E2.1.Micro VPS Created!", msg)
         disable_workflow()
         return 0
     except oci.exceptions.ServiceError as err:
@@ -111,7 +139,6 @@ def main() -> int:
             return 1
         if err.status == 429 or err.code == "TooManyRequests":
             notify_iphone("OCI Rate Limited (429)", "Hit 429 TooManyRequests. Will retry next schedule.", priority="default")
-        # Out of host capacity (500) or 429 -> exit 0 so GitHub doesn't fail-spam
         return 0
     except Exception as exc:
         print(f"Network/Timeout Error: {exc}")
