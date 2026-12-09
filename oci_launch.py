@@ -3,9 +3,9 @@ import sys
 import urllib.request
 import oci
 
-DISPLAY_NAME = "ARM-VPS-4C-24GB"
-OCPUS = 4.0
-MEMORY_GB = 24.0
+DISPLAY_NAME = "E2-Micro-VPS-2"
+MICRO_SHAPE = "VM.Standard.E2.1.Micro"
+MICRO_IMAGE_ID = "ocid1.image.oc1.ap-singapore-1.aaaaaaaateoujg2zwagvxdw6vhh5gh3s3gvcoi3poqtteuv4ygy47yzqgwnq"
 
 
 def notify_iphone(title: str, message: str, priority: str = "urgent") -> None:
@@ -81,14 +81,10 @@ def main() -> int:
         compartment_id=tenancy,
         availability_domain=os.environ["OCI_AD"],
         display_name=DISPLAY_NAME,
-        shape="VM.Standard.A1.Flex",
-        shape_config=oci.core.models.LaunchInstanceShapeConfigDetails(
-            ocpus=OCPUS,
-            memory_in_gbs=MEMORY_GB,
-        ),
+        shape=MICRO_SHAPE,
         source_details=oci.core.models.InstanceSourceViaImageDetails(
             source_type="image",
-            image_id=os.environ["OCI_IMAGE_ID"],
+            image_id=MICRO_IMAGE_ID,
         ),
         create_vnic_details=oci.core.models.CreateVnicDetails(
             subnet_id=os.environ["OCI_SUBNET_ID"],
@@ -102,15 +98,15 @@ def main() -> int:
         inst_id = resp.data.id
         print(f"SUCCESS! Created {DISPLAY_NAME}: {inst_id}")
         notify_iphone(
-            "New 4C / 24GB VPS Created!",
-            f"{DISPLAY_NAME} (4 OCPU / 24 GB) created via GitHub Actions! Workflow auto-disabled. Next: restore arm-vps-backup.",
+            "New Free E2.1.Micro VPS Created!",
+            f"{DISPLAY_NAME} (Always Free, $0) created via GitHub Actions! Workflow auto-disabled.",
         )
         disable_workflow()
         return 0
     except oci.exceptions.ServiceError as err:
         print(f"OCI ServiceError [{err.status} {err.code}]: {err.message}")
         if err.status in (401, 404) or err.code in ("LimitExceeded", "NotAuthenticated", "NotAuthorized"):
-            notify_iphone("OCI Watcher Stopped", f"Stopped due to {err.code}: {err.message}", priority="high")
+            notify_iphone("OCI Micro Watcher Stopped", f"Stopped due to {err.code}: {err.message}", priority="high")
             disable_workflow()
             return 1
         if err.status == 429 or err.code == "TooManyRequests":
