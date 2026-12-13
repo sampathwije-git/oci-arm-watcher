@@ -1,0 +1,38 @@
+name: OCI Daily Billing Check
+
+on:
+  schedule:
+    - cron: '30 2 * * *'
+  workflow_dispatch:
+
+jobs:
+  billing-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install oci SDK
+        run: pip install --quiet -r requirements.txt
+
+      - name: Check daily OCI charges
+        env:
+          OCI_USER: ${{ secrets.OCI_USER }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
+          OCI_REGION: ${{ secrets.OCI_REGION }}
+          OCI_KEY_PEM: ${{ secrets.OCI_KEY_PEM }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python oci_billing_check.py
+
+      - name: Notify iPhone if billing check fails
+        if: failure()
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          curl -fsS -H "Title: OCI Billing Check Failed" -H "Priority: high" -H "Tags: warning"             -d "Daily OCI billing check failed on GitHub Actions."             "https://ntfy.sh/${NTFY_TOPIC}" || true
